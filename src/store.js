@@ -87,20 +87,31 @@ class Store {
         unsubs.push(fb.listenCollection(user.uid, col, (docs) => {
           this.data[col] = docs;
           if (first) { first = false; loaded(); } else this.emit();
-        }, (e) => { this.syncError = e.message; this.emit(); }));
+        }, (e) => this.onListenError(e)));
       }
       for (const name of ['profile', 'settings']) {
         let first = true;
         unsubs.push(fb.listenDoc(user.uid, 'meta', name, (doc) => {
           this.data[name] = doc || {};
           if (first) { first = false; loaded(); } else this.emit();
-        }, (e) => { this.syncError = e.message; this.emit(); }));
+        }, (e) => this.onListenError(e)));
       }
       this.unlisten = () => unsubs.forEach((u) => u());
     });
   }
 
-  signIn() { return this.fb?.signIn(); }
+  onListenError(e) {
+    if (e.code === 'permission-denied') {
+      // Compte non autorisé par les règles Firestore : on refuse l'accès et on déconnecte.
+      this.denied = this.user?.email || 'ce compte';
+      this.fb?.signOut();
+      return;
+    }
+    this.syncError = e.message;
+    this.emit();
+  }
+
+  signIn() { this.denied = null; return this.fb?.signIn(); }
   signOut() { return this.fb?.signOut(); }
 
   saveLocal() {
@@ -117,7 +128,7 @@ class Store {
     this.saveLocal();
     this.emit();
     if (this.mode === 'firebase' && this.user) {
-      this.fb.writeDoc(this.user.uid, col, id, patch, replace).catch((e) => { this.syncError = e.message; this.emit(); });
+      this.fb.writeDoc(this.user.uid, col, id, patch, replace).catch((e) => this.onListenError(e));
     }
   }
 
@@ -128,7 +139,7 @@ class Store {
     this.saveLocal();
     this.emit();
     if (this.mode === 'firebase' && this.user) {
-      this.fb.deleteDoc(this.user.uid, col, id).catch((e) => { this.syncError = e.message; this.emit(); });
+      this.fb.deleteDoc(this.user.uid, col, id).catch((e) => this.onListenError(e));
     }
   }
 

@@ -37,6 +37,7 @@ function Login() {
       <img src="icon-192.png" width="96" height="96" alt="" style="margin: 0 auto; border-radius: 22px" />
       <h1>MyRoutine</h1>
       <p class="muted">Tes routines sportives, tes repas et ton poids, synchronisés sur tous tes appareils.</p>
+      {store.denied && <div class="banner error" role="alert">Accès refusé pour {store.denied}. Cette application est privée.</div>}
       <button type="button" class="btn primary big block" onClick={() => store.signIn().catch((e) => alert(e.message))}>Se connecter avec Google</button>
     </div>
   );

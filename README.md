@@ -15,7 +15,7 @@ Sans configuration Firebase (`src/config.js` à `null`), l'app tourne en **mode 
 
 ## Mise en place (une seule fois)
 
-1. **Projet Firebase** (compte Google perso) : connexion Google activée, base Firestore créée, règles de `firestore.rules` publiées, application Web déclarée. Recopier `firebaseConfig` dans `src/config.js`.
+1. **Projet Firebase** (compte Google perso) : connexion Google activée, base Firestore créée, règles de `firestore.rules` publiées (remplacer OWNER_EMAIL par l'adresse Gmail autorisée), application Web déclarée. Recopier `firebaseConfig` dans `src/config.js`.
 2. **Notifications** : Cloud Messaging > Certificats Web Push > générer une paire de clés, recopier la clé publique dans `vapidKey` (`src/config.js`).
 3. **Hébergement** : contenu de `dist/` publié (GitHub Pages ou Firebase Hosting). Ajouter le domaine dans Authentication > Paramètres > Domaines autorisés.
 4. **Script des notifications** : nouveau projet sur script.google.com (même compte), coller `apps-script/Code.gs` et `apps-script/appsscript.json` (afficher le manifeste dans les paramètres du projet), renseigner `PROJECT_ID`, exécuter `installer`.
