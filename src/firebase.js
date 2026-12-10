@@ -45,7 +45,7 @@ const userDoc = (uid, col, id) => doc(db, 'users', uid, col, id);
 export function listenCollection(uid, col, cb, onError) {
   return onSnapshot(userCol(uid, col), (snap) => {
     const out = {};
-    snap.forEach((d) => { out[d.id] = col === 'routines' ? { id: d.id, ...d.data() } : d.data(); });
+    snap.forEach((d) => { out[d.id] = (col === 'routines' || col === 'programs') ? { id: d.id, ...d.data() } : d.data(); });
     cb(out);
   }, onError);
 }

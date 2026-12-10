@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { workoutVolume, MEALS, QTYS, sessionsOn, nextSession, dayStats, weekStats, weightList, fmtLong, fmtShort, fmtNum, addDays, isoDay, DAYS } from '../logic.js';
+import { dayVerdict, workoutVolume, MEALS, QTYS, sessionsOn, nextSession, dayStats, weekStats, weightList, fmtLong, fmtShort, fmtNum, addDays, isoDay, DAYS } from '../logic.js';
 import { useStore, useToday, scoreClass, Icon, toast } from '../ui.jsx';
 
 export function Today({ dateKey }) {
@@ -12,6 +12,8 @@ export function Today({ dateKey }) {
   const sessions = sessionsOn(routines, key);
   const freeWorkouts = Object.entries(day.workouts || {}).filter(([wid, w]) => w && wid.startsWith('libre-'));
   const stats = dayStats(day, routines, key);
+  const verdict = dayVerdict(stats);
+  const dayTreats = stats.sugar + stats.fried;
   const goals = sessions.length + MEALS.length + freeWorkouts.length;
   const reached = stats.done + stats.mealsDone + freeWorkouts.length;
   const pct = goals ? Math.round((reached / goals) * 100) : 0;
@@ -38,6 +40,18 @@ export function Today({ dateKey }) {
           <div><strong>{reached}/{goals}</strong><span class="tiny muted">objectifs</span></div>
         </div>
       </div>
+
+      <section class={'day-score ' + verdict.cls} aria-label="Note du jour">
+        <div>
+          <div class="small" style="font-weight: 600">Note du jour</div>
+          <div class="day-score-num">{stats.avgScore == null ? '–' : fmtNum(stats.avgScore)}<span>/10</span></div>
+        </div>
+        <div style="text-align: right">
+          <div class="day-verdict">{verdict.label}</div>
+          <div class="small" style="margin-top: 4px">{dayTreats === 0 ? 'Aucune gourmandise' : `${stats.sugar ? `${stats.sugar} sucrée${stats.sugar > 1 ? 's' : ''}` : ''}${stats.sugar && stats.fried ? ' · ' : ''}${stats.fried ? `${stats.fried} friture${stats.fried > 1 ? 's' : ''}` : ''}`}</div>
+          <div class="tiny" style="margin-top: 2px; opacity: 0.85">{stats.mealsDone}/3 repas saisis</div>
+        </div>
+      </section>
 
       <section class="stack-s">
         <h2>Sport</h2>
@@ -78,7 +92,7 @@ export function Today({ dateKey }) {
       </section>
 
       <section class="stack-s">
-        <div class="between"><h2>Repas</h2>{stats.avgScore != null && <span class="small muted">Moyenne du jour {fmtNum(stats.avgScore)}/10</span>}</div>
+        <h2>Repas</h2>
         {MEALS.map((m) => {
           const meal = day.meals?.[m.id];
           const href = `#/meal/${key}/${m.id}`;

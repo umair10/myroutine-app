@@ -387,3 +387,15 @@ export function avgOf(list, field) {
   const v = list.map((x) => x[field]).filter((x) => x != null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
+
+/**
+ * Verdict de la journée alimentaire : note moyenne + gourmandises.
+ * réussie : moyenne ≥ 7 et aucune gourmandise ; correcte : moyenne ≥ 5 et au plus 1 gourmandise ; sinon à améliorer.
+ */
+export function dayVerdict(stats) {
+  const treats = stats.sugar + stats.fried;
+  if (!stats.mealsDone || stats.avgScore == null) return { id: 'empty', label: 'Pas encore de repas saisi', cls: '' };
+  if (stats.avgScore >= 7 && treats === 0) return { id: 'good', label: 'Journée réussie', cls: 'good' };
+  if (stats.avgScore >= 5 && treats <= 1) return { id: 'mid', label: 'Journée correcte', cls: 'mid' };
+  return { id: 'bad', label: 'Journée à améliorer', cls: 'bad' };
+}

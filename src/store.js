@@ -7,6 +7,7 @@
 //   routines/{id}       { name, slots: [{ day, start, end }], startDate, endDate }
 //   days/{YYYY-MM-DD}   { meals: { breakfast: { qty, score, sugar, fried, comment } ... }, sessions: { 'routineId@day': true } }
 //   weights/{YYYY-MM-DD}{ kg }
+//   programs/{id}       { name, exercises: [{ exId, sets, min, km }] }   (programmes d'exercices réutilisables)
 //   exercises/{id}      { name, kind, weighted, hidden }   (catalogue perso, en plus des exercices par défaut)
 //   days/{date}.workouts/{wid} { routineId, name, exercises: [{ exId, sets: [{ reps, kg } | { sec }], min, km }], at }
 //   tokens/{token}      { createdAt, ua }   (notifications)
@@ -14,10 +15,10 @@
 import { firebaseConfig } from './config.js';
 
 const LOCAL_KEY = 'myroutine-data-v1';
-const COLLECTIONS = ['routines', 'days', 'weights', 'exercises'];
+const COLLECTIONS = ['routines', 'days', 'weights', 'exercises', 'programs'];
 
 function emptyData() {
-  return { profile: {}, settings: {}, routines: {}, days: {}, weights: {}, exercises: {} };
+  return { profile: {}, settings: {}, routines: {}, days: {}, weights: {}, exercises: {}, programs: {} };
 }
 
 function isObj(v) {
@@ -149,8 +150,7 @@ class Store {
   setSettings(settings) { this._write('meta', 'settings', settings, { replace: true }); }
 
   saveRoutine(r) {
-    const { id, ...rest } = r;
-    this._write('routines', id, rest, { replace: true });
+    this._write('routines', r.id, r, { replace: true });
   }
   deleteRoutine(id) { this._delete('routines', id); }
 
@@ -181,6 +181,11 @@ class Store {
     delete workouts[wid];
     this._write('days', key, { ...day, workouts }, { replace: true });
   }
+
+  saveProgram(p) {
+    this._write('programs', p.id, p, { replace: true });
+  }
+  deleteProgram(id) { this._delete('programs', id); }
 
   saveExercise(id, ex) { this._write('exercises', id, ex, { replace: true }); }
 

@@ -1,4 +1,4 @@
-import { catalog, MEALS, QTYS, weekStats, sessionsOn, DAYS, isoDay, fromKey, addDays, mondayOf, fmtNum, weightList } from '../logic.js';
+import { dayStats, dayVerdict, catalog, MEALS, QTYS, weekStats, sessionsOn, DAYS, isoDay, fromKey, addDays, mondayOf, fmtNum, weightList } from '../logic.js';
 import { useStore, useToday, scoreClass, Icon } from '../ui.jsx';
 import { BilanTabs } from './Progress.jsx';
 
@@ -102,13 +102,14 @@ export function Week({ dateKey }) {
         <table class="week">
           <thead><tr><th style="width: 100px"></th>{w.keys.map((k) => <th key={k} class={k === today.key ? 'today' : ''}><a href={'#/day/' + k} style="color: inherit; text-decoration: none">{DAYS[isoDay(k) - 1].abbr} {fromKey(k).getDate()}</a></th>)}</tr></thead>
           <tbody>
+            <tr><th>Note du jour</th>{w.keys.map((k) => { const st = dayStats(data.days[k], routines, k); const v = dayVerdict(st); return <td key={k}>{st.avgScore == null ? <span class="cell none">—</span> : <a href={'#/day/' + k} class={'cell ' + (v.cls === 'good' ? 'good' : v.cls === 'mid' ? 'mid' : 'bad')} style="text-decoration: none; font-size: 14px">{fmtNum(st.avgScore)}</a>}</td>; })}</tr>
             <tr><th>Sport</th>{w.keys.map((k) => <td key={k}>{sessionCell(k)}</td>)}</tr>
             {MEALS.map((m) => <tr key={m.id}><th>{m.short}</th>{w.keys.map((k) => <td key={k}>{mealCell(k, m)}</td>)}</tr>)}
             <tr><th>Gourmandises</th>{w.keys.map((k) => <td key={k}>{treatCell(k)}</td>)}</tr>
           </tbody>
         </table>
       </div>
-      <div class="tiny muted">Chaque repas : note sur 10 et quantité (N normal, + un peu plus, − très peu, 0 pas du tout). Touche une case pour la modifier.</div>
+      <div class="tiny muted">Note du jour en vert : journée réussie (moyenne ≥ 7 et aucune gourmandise), orange : correcte (≥ 5 et 1 gourmandise au plus), rouge : à améliorer. Chaque repas : note sur 10 et quantité (N normal, + un peu plus, − très peu, 0 pas du tout). Touche une case pour la modifier.</div>
     </div>
   );
 }

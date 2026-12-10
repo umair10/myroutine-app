@@ -82,3 +82,12 @@ test('exercices : catalogue, pré-remplissage et progression', async () => {
   const m = monthlyProgress(days, '2026-12-10', 2);
   assert.deepEqual(m.map((x) => x.count), [0, 4]);
 });
+
+test('verdict de la journée', async () => {
+  const { dayVerdict } = await import('../src/logic.js');
+  assert.equal(dayVerdict({ mealsDone: 3, avgScore: 7.3, sugar: 0, fried: 0 }).id, 'good');
+  assert.equal(dayVerdict({ mealsDone: 3, avgScore: 7.3, sugar: 1, fried: 0 }).id, 'mid');
+  assert.equal(dayVerdict({ mealsDone: 2, avgScore: 5, sugar: 0, fried: 1 }).id, 'mid');
+  assert.equal(dayVerdict({ mealsDone: 2, avgScore: 6, sugar: 1, fried: 1 }).id, 'bad');
+  assert.equal(dayVerdict({ mealsDone: 0, avgScore: null, sugar: 0, fried: 0 }).id, 'empty');
+});

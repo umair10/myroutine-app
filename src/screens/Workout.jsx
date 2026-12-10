@@ -6,7 +6,7 @@ import {
 } from '../logic.js';
 import { useStore, Back, go, toast, Icon } from '../ui.jsx';
 
-function defaultEntry(ex) {
+export function defaultEntry(ex) {
   if (ex.kind === 'cardio') return { exId: ex.id, min: 30, km: null };
   if (ex.kind === 'hold') return { exId: ex.id, sets: [{ sec: 45 }, { sec: 45 }, { sec: 45 }] };
   return { exId: ex.id, sets: [{ reps: 10, kg: null }, { reps: 10, kg: null }, { reps: 10, kg: null }] };
@@ -25,7 +25,7 @@ function NumInput({ value, onInput, label, width = 64, decimal }) {
   );
 }
 
-function ExerciseCard({ entry, ex, onChange, onRemove }) {
+export function ExerciseCard({ entry, ex, onChange, onRemove }) {
   const setSet = (i, patch) => onChange({ ...entry, sets: entry.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const addSet = () => onChange({ ...entry, sets: [...entry.sets, { ...(entry.sets[entry.sets.length - 1] || {}) }] });
   const delSet = (i) => onChange({ ...entry, sets: entry.sets.filter((_, j) => j !== i) });
@@ -75,7 +75,11 @@ export function Workout({ dateKey, wid }) {
   const [name, setName] = useState(saved?.name || planned?.routine.name || 'Séance libre');
   const [entries, setEntries] = useState(() => deepClone(saved?.exercises || []));
   const [adding, setAdding] = useState(!saved?.exercises?.length);
-  const [newEx, setNewEx] = useState(null);
+  const routine = routineId ? data.routines[routineId] : null;
+  const programs = Object.values(data.programs || {}).sort((a, b) => a.name.localeCompare(b.name));
+  const program = routine?.programId ? data.programs?.[routine.programId] : null;
+  // Le programme pré-remplit les exercices avec les séries prévues ; il suffit de corriger ce qui a changé.
+  const fromProgram = (pg) => deepClone(pg.exercises || []);
   const previous = routineId ? lastWorkoutOfRoutine(data.days, routineId, dateKey) : null;
   const usage = exerciseUsage(data.days);
   const sorted = [...cat].sort((a, b) => (usage[b.id] || 0) - (usage[a.id] || 0));
@@ -88,15 +92,7 @@ export function Workout({ dateKey, wid }) {
     setEntries([...entries, entry]);
   };
 
-  const createExercise = () => {
-    const nm = newEx.name.trim();
-    if (!nm) return;
-    const id = 'perso-' + uid();
-    const ex = { name: nm, kind: newEx.kind, weighted: newEx.kind === 'reps' };
-    store.saveExercise(id, ex);
-    setEntries([...entries, defaultEntry({ id, ...ex })]);
-    setNewEx(null);
-  };
+  const createExercise = (ex) => setEntries([...entries, defaultEntry(ex)]);
 
   const save = () => {
     const clean = entries.map((e) => (e.sets ? { ...e, sets: e.sets.filter((s) => (s.reps ?? s.sec) != null) } : e))
@@ -126,6 +122,21 @@ export function Workout({ dateKey, wid }) {
         </div>
       </div>
 
+      {!entries.length && program && (
+        <button type="button" class="btn primary block" onClick={() => { setEntries(fromProgram(program)); setAdding(false); }}>
+          Démarrer le programme « {program.name} »
+        </button>
+      )}
+
+      {!entries.length && !program && programs.length > 0 && (
+        <div class="stack-s">
+          <div class="label">Démarrer un programme</div>
+          <div class="row" style="flex-wrap: wrap; gap: 6px">
+            {programs.map((pg) => <button type="button" key={pg.id} class="btn small" style="border-radius: 999px" onClick={() => { setEntries(fromProgram(pg)); setAdding(false); if (isNew) setName(pg.name); }}>{pg.name}</button>)}
+          </div>
+        </div>
+      )}
+
       {!entries.length && previous && (
         <button type="button" class="btn dark block" onClick={() => { setEntries(deepClone(previous.exercises)); setAdding(false); }}>
           Reprendre ma dernière séance ({previous.exercises.length} exercice{previous.exercises.length > 1 ? 's' : ''})
@@ -143,25 +154,7 @@ export function Workout({ dateKey, wid }) {
       )}
 
       {adding ? (
-        <div class="card dashed stack-s">
-          <div class="between"><strong>Ajouter un exercice</strong>{entries.length > 0 && <button type="button" class="btn small" onClick={() => setAdding(false)}>Fermer</button>}</div>
-          <div class="row" style="flex-wrap: wrap; gap: 6px">
-            {sorted.filter((ex) => !used.has(ex.id)).map((ex) => (
-              <button type="button" key={ex.id} class="btn small" style="border-radius: 999px" onClick={() => addExercise(ex)}>+ {ex.name}</button>
-            ))}
-          </div>
-          {!newEx ? (
-            <button type="button" class="btn small" style="align-self: flex-start; color: var(--green)" onClick={() => setNewEx({ name: '', kind: 'reps' })}>Nouvel exercice…</button>
-          ) : (
-            <div class="stack-s">
-              <input class="input compact" placeholder="Nom de l'exercice" aria-label="Nom du nouvel exercice" value={newEx.name} onInput={(e) => setNewEx({ ...newEx, name: e.currentTarget.value })} />
-              <select class="input compact" aria-label="Type d'exercice" value={newEx.kind} onChange={(e) => setNewEx({ ...newEx, kind: e.currentTarget.value })}>
-                {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-              </select>
-              <div class="row"><button type="button" class="btn small grow" onClick={() => setNewEx(null)}>Annuler</button><button type="button" class="btn small primary grow" onClick={createExercise}>Ajouter au catalogue</button></div>
-            </div>
-          )}
-        </div>
+        <ExercisePicker cat={sorted} used={used} onPick={addExercise} onCreate={createExercise} onClose={entries.length > 0 ? () => setAdding(false) : null} />
       ) : (
         <button type="button" class="btn block" style="border-style: dashed; color: var(--green)" onClick={() => setAdding(true)}>+ Ajouter un exercice</button>
       )}
@@ -170,6 +163,41 @@ export function Workout({ dateKey, wid }) {
         <button type="button" class="btn primary big block" onClick={save}>Enregistrer la séance</button>
         {saved && <button type="button" class="btn danger block" onClick={remove}>Effacer le détail</button>}
       </div>
+    </div>
+  );
+}
+
+/** Liste de choix des exercices (favoris en premier) + création d'un exercice perso */
+export function ExercisePicker({ cat, used, onPick, onCreate, onClose }) {
+  const [newEx, setNewEx] = useState(null);
+  const create = () => {
+    const nm = newEx.name.trim();
+    if (!nm) return;
+    const id = 'perso-' + uid();
+    const ex = { name: nm, kind: newEx.kind, weighted: newEx.kind === 'reps' };
+    store.saveExercise(id, ex);
+    onCreate({ id, ...ex });
+    setNewEx(null);
+  };
+  return (
+    <div class="card dashed stack-s">
+      <div class="between"><strong>Ajouter un exercice</strong>{onClose && <button type="button" class="btn small" onClick={onClose}>Fermer</button>}</div>
+      <div class="row" style="flex-wrap: wrap; gap: 6px">
+        {cat.filter((ex) => !used.has(ex.id)).map((ex) => (
+          <button type="button" key={ex.id} class="btn small" style="border-radius: 999px" onClick={() => onPick(ex)}>+ {ex.name}</button>
+        ))}
+      </div>
+      {!newEx ? (
+        <button type="button" class="btn small" style="align-self: flex-start; color: var(--green)" onClick={() => setNewEx({ name: '', kind: 'reps' })}>Nouvel exercice…</button>
+      ) : (
+        <div class="stack-s">
+          <input class="input compact" placeholder="Nom de l'exercice" aria-label="Nom du nouvel exercice" value={newEx.name} onInput={(e) => setNewEx({ ...newEx, name: e.currentTarget.value })} />
+          <select class="input compact" aria-label="Type d'exercice" value={newEx.kind} onChange={(e) => setNewEx({ ...newEx, kind: e.currentTarget.value })}>
+            {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+          <div class="row"><button type="button" class="btn small grow" onClick={() => setNewEx(null)}>Annuler</button><button type="button" class="btn small primary grow" onClick={create}>Ajouter au catalogue</button></div>
+        </div>
+      )}
     </div>
   );
 }

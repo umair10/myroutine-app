@@ -2,32 +2,7 @@ import { useState } from 'preact/hooks';
 import { store } from '../store.js';
 import { weightList, fmtNum, fmtShort, addDays, bmi, parseWeightCsv, parseNumber } from '../logic.js';
 import { useStore, useToday, Icon, toast } from '../ui.jsx';
-
-const RANGES = [['1m', '1 mois', 31], ['3m', '3 mois', 92], ['1y', '1 an', 366], ['all', 'Tout', null]];
-
-function Chart({ points, target }) {
-  if (points.length < 2) return <div class="small muted" style="padding: 20px 0">La courbe apparaîtra dès 2 pesées.</div>;
-  const W = 320, H = 130, P = 6;
-  const kgs = points.map((p) => p.kg).concat(target ? [target] : []);
-  const min = Math.min(...kgs) - 0.5, max = Math.max(...kgs) + 0.5;
-  const t0 = new Date(points[0].key).getTime(), t1 = new Date(points[points.length - 1].key).getTime();
-  const x = (k) => P + ((new Date(k).getTime() - t0) / Math.max(1, t1 - t0)) * (W - 2 * P);
-  const y = (kg) => P + (1 - (kg - min) / (max - min)) * (H - 2 * P);
-  const line = points.map((p) => `${x(p.key).toFixed(1)},${y(p.kg).toFixed(1)}`).join(' ');
-  const last = points[points.length - 1];
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Courbe du poids, de ${fmtNum(points[0].kg)} à ${fmtNum(last.kg)} kg`}>
-      {target && <>
-        <line x1="0" x2={W} y1={y(target)} y2={y(target)} stroke="#0B6B50" stroke-width="1.5" stroke-dasharray="5 4" />
-        <text x={W - 2} y={y(target) - 5} text-anchor="end" font-size="11" fill="#0B6B50">objectif {fmtNum(target)} kg</text>
-      </>}
-      <polyline points={line} fill="none" stroke="#15191C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
-      <circle cx={x(last.key)} cy={y(last.kg)} r="5" fill="#15191C" />
-      <text x="2" y={H - 2} font-size="10" fill="#4A5157">{fmtShort(points[0].key)}</text>
-      <text x={W - 2} y={H - 2} font-size="10" fill="#4A5157" text-anchor="end">{fmtShort(last.key)}</text>
-    </svg>
-  );
-}
+import { WeightChart, WeightFullscreen, RangePills, RANGES } from './WeightChart.jsx';
 
 export function Weight() {
   const data = useStore();
@@ -38,6 +13,7 @@ export function Weight() {
   const [dateKey, setDateKey] = useState(today.key);
   const [preview, setPreview] = useState(null);
   const [showAll, setShowAll] = useState(false);
+  const [full, setFull] = useState(false);
   const p = data.profile;
   const list = weightList(data.weights);
   const last = list[list.length - 1];
@@ -96,12 +72,12 @@ export function Weight() {
             {last && p.targetKg && <div class="muted">{last.kg > p.targetKg ? `encore ${fmtNum(last.kg - p.targetKg)} kg` : 'objectif atteint'}</div>}
           </div>
         </div>
-        <div class="row" style="flex-wrap: wrap; gap: 6px">
-          {RANGES.map(([id, label]) => (
-            <button type="button" key={id} class="btn small" style={range === id ? 'background: var(--ink); color: #fff; border-color: var(--ink); border-radius: 999px' : 'border-radius: 999px'} aria-pressed={range === id} onClick={() => setRange(id)}>{label}</button>
-          ))}
+        <RangePills range={range} setRange={setRange} />
+        <WeightChart points={shown} target={p.targetKg} height={210} from={days ? addDays(today.key, -days) : null} to={today.key} />
+        <div class="between tiny muted"><span>Touche la courbe pour lire une date.</span>
+          {list.length > 1 && <button type="button" class="btn small" onClick={() => setFull(true)}>Plein écran</button>}
         </div>
-        <Chart points={shown} target={p.targetKg} />
+        {full && <WeightFullscreen list={list} target={p.targetKg} today={today.key} range={range} setRange={setRange} onClose={() => setFull(false)} />}
       </div>
 
       {!adding ? (
