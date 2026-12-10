@@ -48,6 +48,7 @@ export function Profile() {
           const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'myroutine-sauvegarde.json'; a.click();
         }}>Sauvegarde complète (JSON)</button>
         {store.mode === 'firebase' && <button type="button" class="btn danger block" onClick={() => store.signOut()}>Se déconnecter</button>}
+        <div class="tiny muted center">Version du {__BUILD__} (UTC)</div>
       </div>
     </div>
   );
