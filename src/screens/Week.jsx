@@ -1,5 +1,6 @@
-import { MEALS, QTYS, weekStats, sessionsOn, DAYS, isoDay, fromKey, addDays, mondayOf, fmtNum, weightList } from '../logic.js';
+import { catalog, MEALS, QTYS, weekStats, sessionsOn, DAYS, isoDay, fromKey, addDays, mondayOf, fmtNum, weightList } from '../logic.js';
 import { useStore, useToday, scoreClass, Icon } from '../ui.jsx';
+import { BilanTabs } from './Progress.jsx';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -10,6 +11,7 @@ function csvEscape(v) {
 
 export function exportCsv(data) {
   const routines = Object.values(data.routines);
+  const cat = catalog(data.exercises);
   const lines = [['date', 'type', 'element', 'quantite', 'note', 'sucre', 'friture', 'fait', 'poids_kg', 'commentaire'].join(';')];
   const keys = new Set([...Object.keys(data.days), ...Object.keys(data.weights)]);
   for (const key of [...keys].sort()) {
@@ -20,6 +22,13 @@ export function exportCsv(data) {
     }
     for (const s of sessionsOn(routines, key)) {
       if (key in data.days || day.sessions) lines.push([key, 'seance', s.routine.name, '', '', '', '', day.sessions?.[s.id] ? 'oui' : 'non', '', ''].map(csvEscape).join(';'));
+    }
+    for (const [wid, w] of Object.entries(day.workouts || {})) {
+      for (const e of w?.exercises || []) {
+        const ex = cat.find((x) => x.id === e.exId);
+        const detail = e.sets ? e.sets.map((st) => st.sec != null ? `${st.sec}s` : `${st.reps}${st.kg ? '×' + st.kg + 'kg' : ''}`).join(' / ') : `${e.min} min${e.km ? ' ' + e.km + ' km' : ''}`;
+        lines.push([key, 'exercice', `${w.name} : ${ex?.name || e.exId}`, '', '', '', '', '', '', detail].map(csvEscape).join(';'));
+      }
     }
     if (data.weights[key]) lines.push([key, 'poids', '', '', '', '', '', '', String(data.weights[key].kg).replace('.', ','), ''].join(';'));
   }
@@ -49,13 +58,14 @@ export function Week({ dateKey }) {
 
   const sessionCell = (key) => {
     const list = sessionsOn(routines, key);
-    if (!list.length) return <span class="cell none">—</span>;
-    return list.map((s) => {
+    const free = Object.entries(data.days[key]?.workouts || {}).filter(([wid, w]) => w && wid.startsWith('libre-'));
+    if (!list.length && !free.length) return <span class="cell none">—</span>;
+    return [...free.map(([wid, w]) => <div key={wid} style="margin-bottom: 3px"><a href={`#/workout/${key}/${wid}`} class="cell good" style="text-decoration: none">{w.name.split(' ')[0]} · fait</a></div>), ...list.map((s) => {
       const done = data.days[key]?.sessions?.[s.id];
       const past = key < today.key;
       const cls = done ? 'good' : past ? 'bad' : 'plan';
-      return <div key={s.id} style="margin-bottom: 3px"><span class={'cell ' + cls}>{s.routine.name.split(' ')[0]} {done ? '· fait' : past ? '· raté' : s.slot.start}</span></div>;
-    });
+      return <div key={s.id} style="margin-bottom: 3px"><a href={`#/workout/${key}/${s.id}`} class={'cell ' + cls} style="text-decoration: none">{s.routine.name.split(' ')[0]} {done ? '· fait' : past ? '· raté' : s.slot.start}</a></div>;
+    })];
   };
   const mealCell = (key, m) => {
     const meal = data.days[key]?.meals?.[m.id];
@@ -73,7 +83,7 @@ export function Week({ dateKey }) {
   return (
     <div class="stack">
       <div class="between" style="flex-wrap: wrap">
-        <div><div class="small muted">{title}</div><h1>Bilan de la semaine</h1></div>
+        <div><div class="small muted">{title}</div><h1>Bilan de la semaine</h1><div style="margin-top: 8px"><BilanTabs current="week" /></div></div>
         <div class="row">
           <a class="icon-btn" href={'#/week/' + addDays(mon, -7)} aria-label="Semaine précédente"><Icon name="left" /></a>
           <a class="icon-btn" href={'#/week/' + addDays(mon, 7)} aria-label="Semaine suivante"><Icon name="right" /></a>

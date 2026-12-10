@@ -6,14 +6,16 @@ import { Meal } from './screens/Meal.jsx';
 import { Routines, RoutineEdit } from './screens/Routines.jsx';
 import { Weight } from './screens/Weight.jsx';
 import { Week } from './screens/Week.jsx';
+import { Workout } from './screens/Workout.jsx';
+import { Progress } from './screens/Progress.jsx';
 import { Profile, Notifications } from './screens/Settings.jsx';
 import './style.css';
 
 const TABS = [
-  ['today', "Aujourd'hui", 'calendar', ['today', 'day', 'meal']],
+  ['today', "Aujourd'hui", 'calendar', ['today', 'day', 'meal', 'workout']],
   ['routines', 'Routines', 'repeat', ['routines', 'routine']],
   ['weight', 'Poids', 'trend', ['weight', 'profile', 'notifications']],
-  ['week', 'Bilan', 'bars', ['week']]
+  ['week', 'Bilan', 'bars', ['week', 'progress']]
 ];
 
 function Screen({ route }) {
@@ -27,6 +29,8 @@ function Screen({ route }) {
     case 'profile': return <Profile />;
     case 'notifications': return <Notifications />;
     case 'week': return <Week dateKey={a} />;
+    case 'progress': return <Progress />;
+    case 'workout': return <Workout key={a + b} dateKey={a} wid={b} />;
     default: return <Today />;
   }
 }

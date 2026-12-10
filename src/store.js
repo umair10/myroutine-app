@@ -7,15 +7,17 @@
 //   routines/{id}       { name, slots: [{ day, start, end }], startDate, endDate }
 //   days/{YYYY-MM-DD}   { meals: { breakfast: { qty, score, sugar, fried, comment } ... }, sessions: { 'routineId@day': true } }
 //   weights/{YYYY-MM-DD}{ kg }
+//   exercises/{id}      { name, kind, weighted, hidden }   (catalogue perso, en plus des exercices par défaut)
+//   days/{date}.workouts/{wid} { routineId, name, exercises: [{ exId, sets: [{ reps, kg } | { sec }], min, km }], at }
 //   tokens/{token}      { createdAt, ua }   (notifications)
 
 import { firebaseConfig } from './config.js';
 
 const LOCAL_KEY = 'myroutine-data-v1';
-const COLLECTIONS = ['routines', 'days', 'weights'];
+const COLLECTIONS = ['routines', 'days', 'weights', 'exercises'];
 
 function emptyData() {
-  return { profile: {}, settings: {}, routines: {}, days: {}, weights: {} };
+  return { profile: {}, settings: {}, routines: {}, days: {}, weights: {}, exercises: {} };
 }
 
 function isObj(v) {
@@ -164,6 +166,23 @@ class Store {
     const next = { ...day, sessions: { ...(day.sessions || {}), [sessionId]: done } };
     this._write('days', key, next, { replace: true });
   }
+
+  /** Enregistre le détail d'une séance. sessionId (séance prévue) est alors aussi cochée « fait ». */
+  saveWorkout(key, wid, workout, sessionId) {
+    const day = this.data.days[key] || {};
+    const next = { ...day, workouts: { ...(day.workouts || {}), [wid]: workout } };
+    if (sessionId) next.sessions = { ...(day.sessions || {}), [sessionId]: true };
+    this._write('days', key, next, { replace: true });
+  }
+
+  deleteWorkout(key, wid) {
+    const day = this.data.days[key] || {};
+    const workouts = { ...(day.workouts || {}) };
+    delete workouts[wid];
+    this._write('days', key, { ...day, workouts }, { replace: true });
+  }
+
+  saveExercise(id, ex) { this._write('exercises', id, ex, { replace: true }); }
 
   saveWeight(key, kg) { this._write('weights', key, { kg }, { replace: true }); }
   deleteWeight(key) { this._delete('weights', key); }

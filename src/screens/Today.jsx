@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { MEALS, QTYS, sessionsOn, nextSession, dayStats, weekStats, weightList, fmtLong, fmtShort, fmtNum, addDays, isoDay, DAYS } from '../logic.js';
+import { workoutVolume, MEALS, QTYS, sessionsOn, nextSession, dayStats, weekStats, weightList, fmtLong, fmtShort, fmtNum, addDays, isoDay, DAYS } from '../logic.js';
 import { useStore, useToday, scoreClass, Icon, toast } from '../ui.jsx';
 
 export function Today({ dateKey }) {
@@ -10,9 +10,10 @@ export function Today({ dateKey }) {
   const routines = Object.values(data.routines);
   const day = data.days[key] || {};
   const sessions = sessionsOn(routines, key);
+  const freeWorkouts = Object.entries(day.workouts || {}).filter(([wid, w]) => w && wid.startsWith('libre-'));
   const stats = dayStats(day, routines, key);
-  const goals = sessions.length + MEALS.length;
-  const reached = stats.done + stats.mealsDone;
+  const goals = sessions.length + MEALS.length + freeWorkouts.length;
+  const reached = stats.done + stats.mealsDone + freeWorkouts.length;
   const pct = goals ? Math.round((reached / goals) * 100) : 0;
   const next = isToday ? nextSession(routines, key, today.time) : null;
   const week = weekStats(data.days, routines, key);
@@ -40,9 +41,10 @@ export function Today({ dateKey }) {
 
       <section class="stack-s">
         <h2>Sport</h2>
-        {sessions.length === 0 && <div class="card muted small">Aucune séance prévue ce jour. <a href="#/routines">Gérer les routines</a></div>}
+        {sessions.length === 0 && freeWorkouts.length === 0 && <div class="card muted small">Aucune séance prévue ce jour. <a href="#/routines">Gérer les routines</a></div>}
         {sessions.map((s) => {
           const done = !!day.sessions?.[s.id];
+          const w = day.workouts?.[s.id];
           return (
             <div class="card row" key={s.id}>
               <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--green-soft); display: flex; align-items: center; justify-content: center; flex: 0 0 auto">
@@ -52,13 +54,26 @@ export function Today({ dateKey }) {
                 <div style="font-weight: 600">{s.routine.name}</div>
                 <div class="small muted">{s.slot.start}{s.slot.end ? ` – ${s.slot.end}` : ''}</div>
               </div>
-              <button type="button" class={'btn small ' + (done ? 'primary' : '')} aria-pressed={done}
-                onClick={() => { store.setSessionDone(key, s.id, !done); if (!done) toast('Séance enregistrée'); }}>
-                {done ? <><Icon name="check" size={16} /> Fait</> : 'Marquer fait'}
-              </button>
+              <div class="stack-s" style="align-items: flex-end; gap: 4px">
+                <button type="button" class={'btn small ' + (done ? 'primary' : '')} aria-pressed={done}
+                  onClick={() => { store.setSessionDone(key, s.id, !done); if (!done) toast('Séance enregistrée'); }}>
+                  {done ? <><Icon name="check" size={16} /> Fait</> : 'Marquer fait'}
+                </button>
+                <a href={`#/workout/${key}/${s.id}`} class="tiny" style="font-weight: 600; padding: 4px 0">{w ? `${w.exercises.length} exercice${w.exercises.length > 1 ? 's' : ''}` : '+ Exercices'}</a>
+              </div>
             </div>
           );
         })}
+        {freeWorkouts.map(([wid, w]) => (
+          <a href={`#/workout/${key}/${wid}`} class="card row" key={wid}>
+            <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--green-soft); display: flex; align-items: center; justify-content: center; flex: 0 0 auto">
+              <Icon name="dumbbell" color="#0B6B50" />
+            </div>
+            <div class="grow"><div style="font-weight: 600">{w.name}</div><div class="small muted">{w.exercises.length} exercice{w.exercises.length > 1 ? 's' : ''} · {workoutVolume(w).sets} séries</div></div>
+            <span class="pill green">Fait</span>
+          </a>
+        ))}
+        <a href={`#/workout/${key}/new`} class="btn small" style="align-self: flex-start; border-style: dashed; color: var(--green)">+ Séance libre</a>
         {next && <div class="tiny muted" style="padding-left: 4px">Prochaine : {next.key === key ? "aujourd'hui" : `${DAYS[isoDay(next.key) - 1].label.toLowerCase()} ${fmtShort(next.key)}`} à {next.slot.start}, {next.routine.name}</div>}
       </section>
 

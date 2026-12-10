@@ -1,7 +1,7 @@
 // Configuration Firebase du projet (console Firebase > Paramètres du projet > Vos applications > Web).
 // Ces valeurs ne sont pas secrètes : la sécurité repose sur les règles Firestore (firestore.rules).
 // Tant que firebaseConfig vaut null, l'app fonctionne en « mode local » (données dans ce navigateur uniquement).
-export const firebaseConfig = {
+export const firebaseConfig = import.meta.env.VITE_LOCAL_MODE ? null : {
   apiKey: 'AIzaSyDfRHfPUvLKHIvtCNvyWva0xjoFcoFfsDU',
   authDomain: 'myroutine-7cf8f.firebaseapp.com',
   projectId: 'myroutine-7cf8f',

@@ -140,7 +140,8 @@ export function weekStats(days, routines, key) {
   for (const k of keys) {
     const day = days[k];
     const s = dayStats(day, routines, k);
-    sugar += s.sugar; fried += s.fried; planned += s.planned; done += s.done;
+    const free = Object.entries(day?.workouts || {}).filter(([wid, w]) => w && wid.startsWith('libre-')).length;
+    sugar += s.sugar; fried += s.fried; planned += s.planned + free; done += s.done + free;
     for (const m of MEALS) {
       const meal = day?.meals?.[m.id];
       if (meal && typeof meal.score === 'number') { scoreSum += meal.score; scoreN++; }
@@ -247,4 +248,142 @@ export const DEFAULT_SETTINGS = {
 
 export function deepClone(v) {
   return JSON.parse(JSON.stringify(v));
+}
+
+// ---------- Exercices ----------
+// kind : 'reps' (séries × répétitions, charge facultative), 'hold' (séries × secondes), 'cardio' (minutes, km facultatif)
+export const KINDS = [
+  { id: 'reps', label: 'Répétitions' },
+  { id: 'hold', label: 'Durée (gainage)' },
+  { id: 'cardio', label: 'Cardio (minutes)' }
+];
+
+export const DEFAULT_EXERCISES = [
+  { id: 'pompes', name: 'Pompes', kind: 'reps' },
+  { id: 'gainage', name: 'Gainage planche', kind: 'hold' },
+  { id: 'biceps', name: 'Haltères biceps', kind: 'reps', weighted: true },
+  { id: 'tirage-vertical', name: 'Tirage vertical', kind: 'reps', weighted: true },
+  { id: 'developpe-couche', name: 'Développé couché', kind: 'reps', weighted: true },
+  { id: 'developpe-militaire', name: 'Développé militaire', kind: 'reps', weighted: true },
+  { id: 'squats', name: 'Squats', kind: 'reps', weighted: true },
+  { id: 'fentes-bulgares', name: 'Fentes bulgares', kind: 'reps', weighted: true },
+  { id: 'tractions', name: 'Tractions', kind: 'reps' },
+  { id: 'velo', name: "Vélo d'intérieur", kind: 'cardio' },
+  { id: 'tapis', name: 'Tapis de course', kind: 'cardio' }
+];
+
+/** Catalogue complet : exercices par défaut + ceux de l'utilisateur (même id = surcharge, hidden = masqué) */
+export function catalog(userExercises) {
+  const map = new Map(DEFAULT_EXERCISES.map((e) => [e.id, { ...e }]));
+  for (const [id, e] of Object.entries(userExercises || {})) map.set(id, { ...map.get(id), ...e, id });
+  return [...map.values()].filter((e) => !e.hidden);
+}
+
+/** Toutes les séances avec exercices, triées par date : [{ key, wid, w }] */
+export function workoutEntries(days) {
+  const out = [];
+  for (const [key, day] of Object.entries(days || {})) {
+    for (const [wid, w] of Object.entries(day?.workouts || {})) if (w) out.push({ key, wid, w });
+  }
+  return out.sort((a, b) => (a.key + a.wid).localeCompare(b.key + b.wid));
+}
+
+/** Nombre d'utilisations de chaque exercice (pour trier les favoris) */
+export function exerciseUsage(days) {
+  const n = {};
+  for (const { w } of workoutEntries(days)) for (const e of w.exercises || []) n[e.exId] = (n[e.exId] || 0) + 1;
+  return n;
+}
+
+/** Dernière saisie d'un exercice avant une date (pour pré-remplir) */
+export function lastExerciseEntry(days, exId, beforeKey) {
+  const list = workoutEntries(days).filter((x) => x.key < beforeKey);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = (list[i].w.exercises || []).find((x) => x.exId === exId);
+    if (e) return e;
+  }
+  return null;
+}
+
+/** Dernière séance d'une même routine avant une date (pour « comme la dernière fois ») */
+export function lastWorkoutOfRoutine(days, routineId, beforeKey) {
+  const list = workoutEntries(days).filter((x) => x.key < beforeKey && x.w.routineId === routineId && (x.w.exercises || []).length);
+  return list.length ? list[list.length - 1].w : null;
+}
+
+export function workoutVolume(w) {
+  let sets = 0, reps = 0, holdSec = 0, cardioMin = 0;
+  for (const e of w?.exercises || []) {
+    if (e.min != null) cardioMin += Number(e.min) || 0;
+    for (const s of e.sets || []) {
+      sets++;
+      reps += Number(s.reps) || 0;
+      holdSec += Number(s.sec) || 0;
+    }
+  }
+  return { exercises: (w?.exercises || []).length, sets, reps, holdSec, cardioMin };
+}
+
+/**
+ * Séances réalisées : séances prévues cochées « fait » + séances libres/détaillées.
+ * Retourne [{ key, volume }] (une entrée par séance).
+ */
+export function doneSessions(days) {
+  const out = [];
+  for (const [key, day] of Object.entries(days || {})) {
+    const seen = new Set();
+    for (const [wid, w] of Object.entries(day?.workouts || {})) {
+      if (!w || !(w.exercises || []).length) continue;
+      seen.add(wid);
+      out.push({ key, volume: workoutVolume(w) });
+    }
+    for (const [sid, done] of Object.entries(day?.sessions || {})) {
+      if (done && !seen.has(sid)) out.push({ key, volume: null });
+    }
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+function aggregate(sessions, keyOf, buckets) {
+  return buckets.map((b) => {
+    const list = sessions.filter((s) => keyOf(s.key) === b.id);
+    const detailed = list.filter((s) => s.volume);
+    const sum = (f) => detailed.reduce((a, s) => a + s.volume[f], 0);
+    return {
+      ...b,
+      count: list.length,
+      detailed: detailed.length,
+      setsPerSession: detailed.length ? sum('sets') / detailed.length : null,
+      repsPerSession: detailed.length ? sum('reps') / detailed.length : null,
+      cardioPerSession: detailed.length ? sum('cardioMin') / detailed.length : null
+    };
+  });
+}
+
+/** Statistiques sur les n dernières semaines (lundi comme clé) */
+export function weeklyProgress(days, todayKey, n = 12) {
+  const mon = mondayOf(todayKey);
+  const buckets = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const id = addDays(mon, -7 * i);
+    buckets.push({ id, label: fmtShort(id) });
+  }
+  return aggregate(doneSessions(days), (k) => mondayOf(k), buckets);
+}
+
+/** Statistiques sur les n derniers mois ('YYYY-MM') */
+export function monthlyProgress(days, todayKey, n = 12) {
+  const d = fromKey(todayKey);
+  const buckets = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const m = new Date(d.getFullYear(), d.getMonth() - i, 1, 12);
+    buckets.push({ id: `${m.getFullYear()}-${pad(m.getMonth() + 1)}`, label: MONTHS[m.getMonth()] });
+  }
+  return aggregate(doneSessions(days), (k) => k.slice(0, 7), buckets);
+}
+
+/** Moyenne d'une série de valeurs (ignore les null) */
+export function avgOf(list, field) {
+  const v = list.map((x) => x[field]).filter((x) => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }

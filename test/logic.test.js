@@ -60,3 +60,25 @@ test('stats de la semaine', () => {
   assert.equal(w.planned, 3);
   assert.equal(w.done, 1);
 });
+
+test('exercices : catalogue, pré-remplissage et progression', async () => {
+  const { catalog, lastExerciseEntry, lastWorkoutOfRoutine, weeklyProgress, monthlyProgress, workoutVolume } = await import('../src/logic.js');
+  const cat = catalog({ 'perso-x': { name: 'Burpees', kind: 'reps' }, tapis: { hidden: true } });
+  assert.ok(cat.find((e) => e.id === 'pompes'));
+  assert.ok(cat.find((e) => e.name === 'Burpees'));
+  assert.ok(!cat.find((e) => e.id === 'tapis'));
+  const days = {
+    '2026-12-01': { sessions: { 'm@2': true }, workouts: { 'm@2': { routineId: 'm', name: 'Muscu', exercises: [{ exId: 'pompes', sets: [{ reps: 15 }, { reps: 12 }] }, { exId: 'velo', min: 20 }] } } },
+    '2026-12-08': { sessions: { 'm@2': true }, workouts: { 'm@2': { routineId: 'm', name: 'Muscu', exercises: [{ exId: 'pompes', sets: [{ reps: 10 }] }] } } },
+    '2026-12-10': { workouts: { 'libre-a': { name: 'Libre', exercises: [{ exId: 'gainage', sets: [{ sec: 60 }] }] } }, sessions: { 'c@7': true } }
+  };
+  assert.deepEqual(lastExerciseEntry(days, 'pompes', '2026-12-09').sets, [{ reps: 10 }]);
+  assert.equal(lastWorkoutOfRoutine(days, 'm', '2026-12-08').exercises.length, 2);
+  assert.deepEqual(workoutVolume(days['2026-12-01'].workouts['m@2']), { exercises: 2, sets: 2, reps: 27, holdSec: 0, cardioMin: 20 });
+  const w = weeklyProgress(days, '2026-12-10', 3);
+  assert.deepEqual(w.map((x) => x.count), [0, 1, 3]);
+  assert.equal(w[1].setsPerSession, 2);
+  assert.equal(w[2].detailed, 2);
+  const m = monthlyProgress(days, '2026-12-10', 2);
+  assert.deepEqual(m.map((x) => x.count), [0, 4]);
+});
